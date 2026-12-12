@@ -349,7 +349,7 @@
 </main>
 
 <footer>
-  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-K. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
+  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-L. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
   <span id="footer-updated"></span> <button type="button" onclick="logout()">Abmelden</button>
 </footer>
 
@@ -1150,7 +1150,6 @@ document.addEventListener('click', e => {
   const dlg = document.getElementById('img-dlg');
   if(e.target === dlg){ dlg.close(); return; }
   if(e.target.closest('a')) return;
-  if(e.target.closest('#wichtig [data-imaging]')) openImaging();
 });
 
 async function loadImaging(){
@@ -1194,7 +1193,7 @@ async function loadWichtig(){
   const el = document.getElementById('wichtig');
   try{
     const rows = await fetchWithRetry(`${SUPABASE_URL}/rest/v1/app_content?select=html&key=eq.wichtig`, { headers: headers() }, 2);
-    if(rows.length){ el.innerHTML = rows[0].html; el.hidden = false; if(Object.keys(BY_MARKER).length) buildWichtig(); }
+    if(rows.length){ el.innerHTML = rows[0].html; el.hidden = false; if(Object.keys(BY_MARKER).length) buildWichtig(); el.querySelectorAll('[data-imaging]').forEach(c => { c.setAttribute('role','button'); c.setAttribute('tabindex','0'); c.style.cursor='pointer'; c.onclick = openImaging; c.onkeydown = ev => { if(ev.key==='Enter' || ev.key===' '){ ev.preventDefault(); openImaging(); } }; }); }
   }catch(e){ console.error(e); }
 }
 function showLogin(msg){
