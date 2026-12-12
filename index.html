@@ -516,7 +516,6 @@ function render(){
     const btn = document.createElement('button');
     btn.textContent = (CAT_ICON[cat]||'') + ' ' + cat;
     btn.dataset.cat = cat;
-    if(idx===0) btn.classList.add('active');
     btn.onclick = () => {
       document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active'));
       btn.classList.add('active');
@@ -526,7 +525,7 @@ function render(){
     tabsEl.appendChild(btn);
 
     const section = document.createElement('section');
-    section.className = 'category' + (idx===0 ? ' active' : '');
+    section.className = 'category';
     section.id = 'cat-'+cat.replace(/[^a-zA-Z0-9]/g,'_');
 
     const markersInCat = Object.entries(BY_MARKER)
@@ -562,16 +561,17 @@ function render(){
   if(allMarkers.length){
     const btn = document.createElement('button');
     btn.textContent = '🔤 Alle';
+    btn.classList.add('active');
     btn.onclick = () => {
       document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active'));
       btn.classList.add('active');
       document.querySelectorAll('section.category').forEach(s=>s.classList.remove('active'));
       section.classList.add('active');
     };
-    tabsEl.appendChild(btn);
+    tabsEl.insertBefore(btn, tabsEl.firstChild); // ganz links
 
     const section = document.createElement('section');
-    section.className = 'category';
+    section.className = 'category active';
     section.id = 'cat-alle';
     section.innerHTML = `<div class="cat-heading"><h2>🔤 Alle Werte A–Z</h2><span class="count">${allMarkers.length} Marker</span></div>`;
     const grid = document.createElement('div');
