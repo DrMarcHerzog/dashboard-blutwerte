@@ -86,12 +86,19 @@
     color:var(--wichtig-accent); display:flex; align-items:center; gap:8px;
   }
   #wichtig .lead{color:#C9D2D6; font-size:13.5px; margin:0 0 16px; max-width:70ch;}
-  .wichtig-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px;}
-  .wichtig-card{background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:14px 16px;}
-  .wichtig-card .label{font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:#A9B7BC; margin-bottom:6px;}
-  .wichtig-card .value{font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:600;}
-  .wichtig-card .threshold{font-size:12px; color:#9FB0B5; margin-top:4px;}
-  .wichtig-bar{height:6px; border-radius:4px; background:rgba(255,255,255,0.12); margin-top:10px; overflow:hidden;}
+  .wichtig-grid{display:grid; gap:10px;}
+  .wichtig-grid.g5{grid-template-columns:repeat(5,minmax(0,1fr));}
+  .wichtig-grid.g3{grid-template-columns:repeat(3,minmax(0,1fr));}
+  @media (max-width:1000px){ .wichtig-grid.g5{grid-template-columns:repeat(3,minmax(0,1fr));} }
+  @media (max-width:640px){ .wichtig-grid.g5,.wichtig-grid.g3{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  .w-sub{font-size:11.5px; text-transform:uppercase; letter-spacing:.08em; color:#A9B7BC; margin:14px 0 8px;}
+  .w-info{display:flex; flex-wrap:wrap; gap:6px 22px; margin-top:14px; font-size:12.5px; color:#C9D3D6;}
+  .w-info b{color:var(--wichtig-ink); font-weight:600;}
+  .wichtig-card{background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:10px 12px;}
+  .wichtig-card .label{font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#A9B7BC; margin-bottom:4px;}
+  .wichtig-card .value{font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:600;}
+  .wichtig-card .threshold{font-size:11px; color:#9FB0B5; margin-top:3px; line-height:1.35;}
+  .wichtig-bar{height:5px; border-radius:4px; background:rgba(255,255,255,0.12); margin-top:10px; overflow:hidden;}
   .wichtig-bar-fill{height:100%; border-radius:4px; background:var(--wichtig-accent);}
   .wichtig-bar-fill.crit{background:#D9695E;}
   #longevity{background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin:0 0 24px;}
@@ -102,13 +109,13 @@
   .lg-sub{font-size:13px; color:var(--ink-soft);}
   .lg-table{width:100%; border-collapse:collapse; font-size:13px; margin:8px 0;}
   .lg-table th,.lg-table td{text-align:left; padding:5px 8px; border-bottom:1px solid var(--line);}
-  .lg-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-top:12px;}
+  .lg-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:8px; margin-top:12px;}
   .lg-item{border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--bg);}
   .lg-item .n{font-size:12px; color:var(--ink-soft);} .lg-item .v{font-family:'IBM Plex Mono',monospace; font-size:17px; font-weight:600;} .lg-item .d{font-size:11.5px; color:var(--ink-soft);}
   .lg-note{font-size:12px; color:var(--ink-soft); margin-top:12px; line-height:1.5;}
   .lg-dob{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0 10px; font-size:13px;}
   .lg-dob input{padding:7px; font-size:15px;}
-  .crab-state{margin-top:8px; font-size:12px; font-weight:600;}
+  .crab-state{margin-top:6px; font-size:11.5px; font-weight:600;}
   .crab-ok{color:#8FD3A6;} .crab-crit{color:#F09A90;} .crab-na{color:#9FB0B5;}
   .wichtig-footnote{margin-top:16px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.12); font-size:12.5px; color:#B7C2C6; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;}
   .wichtig-footnote b{color:var(--wichtig-ink); font-weight:600;}
@@ -310,7 +317,7 @@
 </main>
 
 <footer>
-  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-C. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
+  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-D. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
   <span id="footer-updated"></span> <button type="button" onclick="logout()">Abmelden</button>
 </footer>
 
@@ -444,13 +451,13 @@ function sparkSVG(points){
 function lastPt(code){ const m = BY_MARKER[code]; return (m && m.points.length) ? m.points[m.points.length-1] : null; }
 function nf(v, d){ return Number(v).toLocaleString('de-DE', {maximumFractionDigits: d===undefined?1:d}); }
 function buildWichtig(){
-  const el = document.getElementById('w-crab');
+  const el = document.getElementById('w-crab'), elS = document.getElementById('w-slim');
   if(!el) return;
   const rows = [];
   const add = (letter, label, p, unitFallback, evalFn) => {
     if(!p){ rows.push({letter,label,state:'na',value:'[FEHLEND]',date:'',thr:''}); return; }
     const r = evalFn(p);
-    rows.push({letter,label,state:r.state,value:nf(p.value, r.dec)+' '+esc(p.unit||unitFallback),date:fmtDate(p.date),thr:r.thr,bar:r.bar,extra:r.extra});
+    rows.push({letter,label,state:r.state,value:nf(p.value, r.dec)+' '+esc((p.unit||unitFallback).replace('/1.73m²','')),date:fmtDate(p.date),thr:r.thr,bar:r.bar,extra:r.extra});
   };
   // C - Calcium: >11 mg/dl oder >1 mg/dl ueber Normgrenze
   add('C','Calcium', lastPt('CA'), 'mmol/l', p => {
@@ -483,7 +490,7 @@ function buildWichtig(){
     const hit = eff >= 100 && invMgL !== null && invMgL >= 100;
     return {state: hit ? 'crit':'ok', dec:1, bar: Math.min(100, eff), extra, thr:'Schwelle: Ratio ≥ 100 und beteiligte Leichtkette ≥ 100 mg/l'};
   });
-  el.innerHTML = rows.map(r => {
+  const cardHtml = r => {
     const lbl = {ok:'Schwelle nicht erreicht', crit:'Schwelle erreicht', na:'keine Daten'}[r.state];
     return `<div class="wichtig-card">
       <div class="label"><b>${esc(r.letter)}</b> · ${esc(r.label)}</div>
@@ -494,7 +501,9 @@ function buildWichtig(){
       ${r.bar!==undefined ? `<div class="wichtig-bar"><div class="wichtig-bar-fill${r.state==='crit'?' crit':''}" style="width:${r.bar}%"></div></div>` : ''}
       <div class="crab-state crab-${esc(r.state)}">${lbl}</div>
     </div>`;
-  }).join('');
+  };
+  el.innerHTML = rows.filter(r=>r.letter!=='Li').map(cardHtml).join('');
+  if(elS) elS.innerHTML = rows.filter(r=>r.letter==='Li').map(cardHtml).join('');
 }
 
 
@@ -517,6 +526,13 @@ function phenoAgeOf(x, age){
   const M = 1 - Math.exp(-1.51714*Math.exp(xb)/0.0076927);
   return 141.50 + Math.log(-0.00553*Math.log(1-M))/0.09165;
 }
+let DOB_DB = '';
+async function loadDob(){
+  try{
+    const rows = await fetchWithRetry(`${SUPABASE_URL}/rest/v1/app_content?select=html&key=eq.dob`, { headers: headers() }, 2);
+    if(rows.length && /^\d{4}-\d{2}-\d{2}$/.test(rows[0].html.trim())){ DOB_DB = rows[0].html.trim(); if(Object.keys(BY_MARKER).length) buildLongevity(); }
+  }catch(e){ console.error(e); }
+}
 function buildLongevity(){
   const el = document.getElementById('longevity');
   if(!el) return;
@@ -538,7 +554,7 @@ function buildLongevity(){
   Object.assign(alb, albDirect);
 
   const MAXGAP = 120;
-  const dob = (()=>{ try{ return localStorage.getItem('bw-dob') || ''; }catch(e){ return ''; } })();
+  const dob = DOB_DB || (()=>{ try{ return localStorage.getItem('bw-dob') || ''; }catch(e){ return ''; } })();
   const results = [];
   Object.keys(wbc).sort().forEach(d => {
     if(lymph[d]===undefined || mcv[d]===undefined || rdw[d]===undefined || alp[d]===undefined || crea[d]===undefined) return;
@@ -557,7 +573,7 @@ function buildLongevity(){
 
   let html = '<h2>⏳ Longevity — biologisches Alter (PhenoAge)</h2>'
     + '<p class="lg-lead">Rechnerischer Näherungswert nach Levine 2018 aus neun Laborwerten und dem Lebensalter. Ein Forschungsscore, kein medizinischer Befund; bei Ihrer monoklonalen Gammopathie sind Albumin und Entzündungswerte nur eingeschränkt vergleichbar. Aussagekraft vor allem im Verlauf, Genauigkeit ca. ± 2 Jahre.</p>'
-    + `<div class="lg-dob"><label for="lg-dob">Geburtsdatum (bleibt nur in diesem Browser):</label><input id="lg-dob" type="date" value="${esc(dob)}"></div>`;
+    + (DOB_DB ? '' : `<div class="lg-dob"><label for="lg-dob">Geburtsdatum (bleibt nur in diesem Browser):</label><input id="lg-dob" type="date" value="${esc(dob)}"></div>`);
   if(!dob){
     html += '<div class="lg-sub">Bitte Geburtsdatum eintragen, dann wird der Wert berechnet.</div>';
   }else if(!last){
@@ -1021,6 +1037,7 @@ async function enter(){
   document.querySelector('main').hidden = false;
   setInterval(() => requestToken('refresh_token', { refresh_token: SESSION.refresh_token }).catch(logout), 45*60*1000);
   loadWichtig().then(loadImaging);
+  loadDob();
   loadData();
   loadInboxPending();
 }
