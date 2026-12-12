@@ -94,6 +94,22 @@
   .wichtig-bar{height:6px; border-radius:4px; background:rgba(255,255,255,0.12); margin-top:10px; overflow:hidden;}
   .wichtig-bar-fill{height:100%; border-radius:4px; background:var(--wichtig-accent);}
   .wichtig-bar-fill.crit{background:#D9695E;}
+  #longevity{background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin:0 0 24px;}
+  #longevity h2{margin:0 0 6px; font-size:19px;}
+  #longevity .lg-lead{color:var(--ink-soft); font-size:13px; margin:0 0 14px; line-height:1.5;}
+  .lg-hero{display:flex; flex-wrap:wrap; gap:14px 28px; align-items:baseline; margin-bottom:10px;}
+  .lg-big{font-family:'IBM Plex Mono',monospace; font-size:30px; font-weight:600; color:var(--accent);}
+  .lg-sub{font-size:13px; color:var(--ink-soft);}
+  .lg-table{width:100%; border-collapse:collapse; font-size:13px; margin:8px 0;}
+  .lg-table th,.lg-table td{text-align:left; padding:5px 8px; border-bottom:1px solid var(--line);}
+  .lg-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-top:12px;}
+  .lg-item{border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--bg);}
+  .lg-item .n{font-size:12px; color:var(--ink-soft);} .lg-item .v{font-family:'IBM Plex Mono',monospace; font-size:17px; font-weight:600;} .lg-item .d{font-size:11.5px; color:var(--ink-soft);}
+  .lg-note{font-size:12px; color:var(--ink-soft); margin-top:12px; line-height:1.5;}
+  .lg-dob{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0 10px; font-size:13px;}
+  .lg-dob input{padding:7px; font-size:15px;}
+  .crab-state{margin-top:8px; font-size:12px; font-weight:600;}
+  .crab-ok{color:#8FD3A6;} .crab-crit{color:#F09A90;} .crab-na{color:#9FB0B5;}
   .wichtig-footnote{margin-top:16px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.12); font-size:12.5px; color:#B7C2C6; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;}
   .wichtig-footnote b{color:var(--wichtig-ink); font-weight:600;}
 
@@ -261,6 +277,7 @@
 <main hidden>
 
   <section id="wichtig" hidden></section>
+  <section id="longevity" hidden></section>
 
   <details id="inbox-section">
     <summary>📥 Neue Werte einreichen</summary>
@@ -306,10 +323,11 @@ const SUPABASE_URL = "https://zivtojvqrjaznuoiqxcb.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppdnRvanZxcmphem51b2lxeGNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ0NTk2MTQsImV4cCI6MjEwMDAzNTYxNH0.2xTOlyZ2BfdKbK5KH6uncfu2Z7c6fTOo06FdneIA4lg";
 
 const CAT_ORDER = [
-  "Blutbild","Allgemein","Paraprotein-Monitoring","Elektrolyte","Niere","Leber","Stoffwechsel","Schilddrüse",
-  "Entzündung","Vitamine","Herz","Gerinnung","Hormone",
-  "Tumormarker","Sonstiges","Immunstatus","Urin-Diagnostik","Neurostress","Aminosäuren"
+  "Paraprotein-Monitoring","Blutbild","Niere","Leber","Stoffwechsel","Schilddrüse","Entzündung","Herz",
+  "Gerinnung","Tumormarker","Immunstatus","Hormone","Urin-Diagnostik","Neurostress","Aminosäuren",
+  "Sonstiges","Vitamine","Elektrolyte"
 ];
+const CAT_REMAP = { "Allgemein":"Blutbild" }; // Differentialblutbild-Werte gehoeren zum Blutbild
 const CAT_ICON = {
   "Blutbild":"🩸","Allgemein":"📋","Elektrolyte":"⚡","Niere":"🫘","Leber":"🧪",
   "Stoffwechsel":"⚖️","Schilddrüse":"🦋","Entzündung":"🔥","Vitamine":"🍊","Herz":"❤️",
@@ -423,28 +441,150 @@ function sparkSVG(points){
   </svg>`;
 }
 
+function lastPt(code){ const m = BY_MARKER[code]; return (m && m.points.length) ? m.points[m.points.length-1] : null; }
+function nf(v, d){ return Number(v).toLocaleString('de-DE', {maximumFractionDigits: d===undefined?1:d}); }
 function buildWichtig(){
-  if(!document.getElementById('w-flc')) return;
-  const flc = BY_MARKER['KL_RATIO'];
-  const hb = BY_MARKER['HB'];
-  if(flc && flc.points.length){
-    const last = flc.points[flc.points.length-1];
-    document.getElementById('w-flc').textContent = last.value.toFixed(1);
-    const pct = Math.min(100, (last.value/100)*100);
-    const bar = document.getElementById('w-flc-bar');
-    bar.style.width = pct+'%';
-    if(last.value > 70) bar.classList.add('crit');
+  const el = document.getElementById('w-crab');
+  if(!el) return;
+  const rows = [];
+  const add = (letter, label, p, unitFallback, evalFn) => {
+    if(!p){ rows.push({letter,label,state:'na',value:'[FEHLEND]',date:'',thr:''}); return; }
+    const r = evalFn(p);
+    rows.push({letter,label,state:r.state,value:nf(p.value, r.dec)+' '+esc(p.unit||unitFallback),date:fmtDate(p.date),thr:r.thr,bar:r.bar,extra:r.extra});
+  };
+  // C - Calcium: >11 mg/dl oder >1 mg/dl ueber Normgrenze
+  add('C','Calcium', lastPt('CA'), 'mmol/l', p => {
+    const u = (p.unit||'').toLowerCase(), hi = num(p.ref_max);
+    if(u.indexOf('mmol')>=0){
+      const lim = Math.min(11*0.2495, hi!==null ? hi+0.25 : 99);
+      return {state: p.value > lim ? 'crit':'ok', dec:2, thr:'Schwelle: > '+nf(lim,2)+' mmol/l (11 mg/dl bzw. 0,25 mmol/l über Normgrenze)'};
+    }
+    if(u.indexOf('mg')>=0){
+      const lim = Math.min(11, hi!==null ? hi+1 : 99);
+      return {state: p.value > lim ? 'crit':'ok', dec:1, thr:'Schwelle: > '+nf(lim,1)+' mg/dl'};
+    }
+    return {state:'na', thr:'Einheit unbekannt'};
+  });
+  // R - Niere
+  add('R','Kreatinin', lastPt('CREA'), 'mg/dl', p => ({state: p.value > 2 ? 'crit':'ok', dec:2, thr:'Schwelle: > 2 mg/dl'}));
+  add('R','eGFR', lastPt('EGFR'), 'ml/min', p => ({state: p.value < 40 ? 'crit':'ok', dec:0, thr:'Schwelle: Clearance < 40 ml/min (eGFR als Näherung)'}));
+  // A - Anaemie: Hb <10 oder >2 g/dl unter Normgrenze
+  add('A','Hämoglobin', lastPt('HB'), 'g/dl', p => {
+    const lo = num(p.ref_min), lim = Math.max(10, lo!==null ? lo-2 : 0);
+    return {state: p.value < lim ? 'crit':'ok', dec:1, thr:'Schwelle: < '+nf(lim,1)+' g/dl (< 10 g/dl bzw. > 2 g/dl unter Normgrenze)'};
+  });
+  // Li - freie Leichtketten: Ratio >=100 bei beteiligter Kette >=100 mg/l
+  const ratio = lastPt('KL_RATIO');
+  add('Li','Freie-Leichtketten-Ratio (κ/λ)', ratio, 'Ratio', p => {
+    const eff = p.value >= 1 ? p.value : (p.value>0 ? 1/p.value : 0);
+    const inv = lastPt(p.value >= 1 ? 'KAPPA_FREE' : 'LAMBDA_FREE');
+    let invMgL = null, extra = '';
+    if(inv){ invMgL = (inv.unit||'').toLowerCase().indexOf('mg/dl')>=0 ? inv.value*10 : inv.value; extra = (p.value>=1?'κ':'λ')+' frei: '+nf(inv.value,1)+' '+esc(inv.unit)+' ('+fmtDate(inv.date)+')'; }
+    const hit = eff >= 100 && invMgL !== null && invMgL >= 100;
+    return {state: hit ? 'crit':'ok', dec:1, bar: Math.min(100, eff), extra, thr:'Schwelle: Ratio ≥ 100 und beteiligte Leichtkette ≥ 100 mg/l'};
+  });
+  el.innerHTML = rows.map(r => {
+    const lbl = {ok:'Schwelle nicht erreicht', crit:'Schwelle erreicht', na:'keine Daten'}[r.state];
+    return `<div class="wichtig-card">
+      <div class="label"><b>${esc(r.letter)}</b> · ${esc(r.label)}</div>
+      <div class="value">${r.value}</div>
+      <div class="threshold">${r.date ? 'Wert vom '+esc(r.date) : ''}</div>
+      <div class="threshold">${esc(r.thr)}</div>
+      ${r.extra ? `<div class="threshold">${r.extra}</div>` : ''}
+      ${r.bar!==undefined ? `<div class="wichtig-bar"><div class="wichtig-bar-fill${r.state==='crit'?' crit':''}" style="width:${r.bar}%"></div></div>` : ''}
+      <div class="crab-state crab-${esc(r.state)}">${lbl}</div>
+    </div>`;
+  }).join('');
+}
+
+
+// ===== Longevity: PhenoAge (Levine 2018 / Liu 2018) + Zusatzwerte =====
+function dayDiff(a,b){ return Math.abs((new Date(a+'T00:00:00') - new Date(b+'T00:00:00'))/86400000); }
+function seriesMap(code, conv){
+  const m = BY_MARKER[code], out = {};
+  if(m) m.points.forEach(p => { if(p.value!==null){ const v = conv(p); if(v!==null && isFinite(v)) out[p.date] = v; } });
+  return out;
+}
+function nearestIn(map, date, maxDays){
+  let best = null;
+  Object.keys(map).forEach(d => { const g = dayDiff(d,date); if(g<=maxDays && (best===null || g<best.gap)) best = {v:map[d], gap:g, date:d}; });
+  return best;
+}
+function phenoAgeOf(x, age){
+  // x: albumin g/L, creatinine umol/L, glucose mmol/L, crp mg/dL, lymph %, mcv fL, rdw %, alp U/L, wbc 10^3/uL
+  const xb = -19.907 - 0.0336*x.alb + 0.0095*x.crea + 0.1953*x.gluc + 0.0954*Math.log(x.crp) - 0.0120*x.lymph
+           + 0.0268*x.mcv + 0.3306*x.rdw + 0.00188*x.alp + 0.0554*x.wbc + 0.0804*age;
+  const M = 1 - Math.exp(-1.51714*Math.exp(xb)/0.0076927);
+  return 141.50 + Math.log(-0.00553*Math.log(1-M))/0.09165;
+}
+function buildLongevity(){
+  const el = document.getElementById('longevity');
+  if(!el) return;
+  const num0 = (p)=>p.value;
+  // Serien in Einheiten der Formel
+  const wbc  = seriesMap('LEUKO', num0), lymph = seriesMap('DIFF_LYMPH', num0), mcv = seriesMap('MCV', num0),
+        rdw  = seriesMap('RDW', num0), alp = seriesMap('AP', num0);
+  const crea = seriesMap('CREA', p => /mg\/dl/i.test(p.unit||'') ? p.value*88.4 : (/µmol|umol/i.test(p.unit||'') ? p.value : null));
+  const gluc = seriesMap('GLUC', p => /mg\/dl/i.test(p.unit||'') ? p.value/18.016 : (/mmol/i.test(p.unit||'') ? p.value : null));
+  const crpA = seriesMap('CRP', p => /mg\/dl/i.test(p.unit||'') ? p.value : (/mg\/l/i.test(p.unit||'') ? p.value/10 : null));
+  const crpB = seriesMap('HSCRP', p => /mg\/l/i.test(p.unit||'') ? p.value/10 : null);
+  const crp = Object.assign({}, crpA, crpB);
+  // Albumin: Serum-Absolutwert, sonst Gesamteiweiss x Albumin-Anteil (Elektrophorese)
+  const albDirect = seriesMap('ALBUMIN_SERUM', p => /mg\/dl/i.test(p.unit||'') ? p.value/100 : (/g\/l/i.test(p.unit||'') ? p.value : null));
+  const tp = seriesMap('TOTPROT', p => /g\/dl/i.test(p.unit||'') ? p.value*10 : (/g\/l/i.test(p.unit||'') ? p.value : null));
+  const ephA = seriesMap('EPHALB', p => /%/.test(p.unit||'') ? p.value : null);
+  const alb = {};
+  Object.keys(ephA).forEach(d => { if(tp[d]!==undefined) alb[d] = tp[d]*ephA[d]/100; });
+  Object.assign(alb, albDirect);
+
+  const MAXGAP = 120;
+  const dob = (()=>{ try{ return localStorage.getItem('bw-dob') || ''; }catch(e){ return ''; } })();
+  const results = [];
+  Object.keys(wbc).sort().forEach(d => {
+    if(lymph[d]===undefined || mcv[d]===undefined || rdw[d]===undefined || alp[d]===undefined || crea[d]===undefined) return;
+    const a = nearestIn(alb,d,MAXGAP), g = nearestIn(gluc,d,MAXGAP), c = nearestIn(crp,d,MAXGAP);
+    if(!a || !g || !c) return;
+    const gap = Math.max(a.gap, g.gap, c.gap);
+    const x = {alb:a.v, crea:crea[d], gluc:g.v, crp:Math.max(c.v, 0.01), lymph:lymph[d], mcv:mcv[d], rdw:rdw[d], alp:alp[d], wbc:wbc[d]};
+    const r = {date:d, gap, x};
+    if(dob && /^\d{4}-\d{2}-\d{2}$/.test(dob)){
+      r.age = (new Date(d+'T00:00:00') - new Date(dob+'T00:00:00'))/(365.25*86400000);
+      r.pa = phenoAgeOf(x, r.age);
+    }
+    results.push(r);
+  });
+  const last = results.length ? results[results.length-1] : null;
+
+  let html = '<h2>⏳ Longevity — biologisches Alter (PhenoAge)</h2>'
+    + '<p class="lg-lead">Rechnerischer Näherungswert nach Levine 2018 aus neun Laborwerten und dem Lebensalter. Ein Forschungsscore, kein medizinischer Befund; bei Ihrer monoklonalen Gammopathie sind Albumin und Entzündungswerte nur eingeschränkt vergleichbar. Aussagekraft vor allem im Verlauf, Genauigkeit ca. ± 2 Jahre.</p>'
+    + `<div class="lg-dob"><label for="lg-dob">Geburtsdatum (bleibt nur in diesem Browser):</label><input id="lg-dob" type="date" value="${esc(dob)}"></div>`;
+  if(!dob){
+    html += '<div class="lg-sub">Bitte Geburtsdatum eintragen, dann wird der Wert berechnet.</div>';
+  }else if(!last){
+    html += '<div class="lg-sub">Nicht genug zusammengehörige Werte (Albumin, Glukose, CRP, Blutbild, Kreatinin, Alk. Phosphatase) innerhalb von '+MAXGAP+' Tagen.</div>';
+  }else{
+    const diff = last.pa - last.age;
+    html += `<div class="lg-hero"><div><div class="lg-big">${nf(last.pa,1)} Jahre</div><div class="lg-sub">PhenoAge, Stand Blutbild vom ${esc(fmtDate(last.date))}</div></div>`
+      + `<div><div class="lg-big" style="color:var(--ink)">${nf(last.age,1)} Jahre</div><div class="lg-sub">Lebensalter</div></div>`
+      + `<div><div class="lg-big" style="color:${diff<=0?'var(--good)':'var(--warn)'}">${diff>0?'+':''}${nf(diff,1)}</div><div class="lg-sub">Differenz in Jahren</div></div></div>`;
+    html += '<table class="lg-table"><thead><tr><th>Blutbild vom</th><th>PhenoAge</th><th>Lebensalter</th><th>Differenz</th><th>max. Abstand Einzelwerte</th></tr></thead><tbody>'
+      + results.slice(-10).reverse().map(r => `<tr><td>${esc(fmtDate(r.date))}</td><td>${nf(r.pa,1)}</td><td>${nf(r.age,1)}</td><td>${r.pa-r.age>0?'+':''}${nf(r.pa-r.age,1)}</td><td>${nf(r.gap,0)} Tage</td></tr>`).join('')
+      + '</tbody></table>';
   }
-  if(hb && hb.points.length){
-    const last = hb.points[hb.points.length-1];
-    document.getElementById('w-hb').textContent = last.value.toFixed(1)+' g/dl';
-    // distance to threshold 10 g/dl — show inverted bar (closer to 10 = more filled/critical)
-    const span = 6; // consider 16 -> 10 as the visible range
-    const pct = Math.max(0, Math.min(100, ((16 - last.value)/span)*100));
-    const bar = document.getElementById('w-hb-bar');
-    bar.style.width = pct+'%';
-    if(last.value < 11.5) bar.classList.add('crit');
-  }
+  // Zusatzwerte (Referenzbereiche des Labors, keine eigenen Zielwerte)
+  const extra = [['HBA1C','HbA1c'],['APOB','ApoB'],['LP_A','Lipoprotein(a)'],['HSCRP','hsCRP'],['TG','Triglyceride'],['HDL','HDL'],['LDL','LDL'],['VITD','Vitamin D'],['FERR','Ferritin'],['HOMOCYS','Homocystein'],['INSULIN','Insulin']];
+  html += '<div class="lg-grid">' + extra.map(([code,label]) => {
+    const p = lastPt(code);
+    if(!p) return `<div class="lg-item"><div class="n">${esc(label)}</div><div class="v">[FEHLEND]</div></div>`;
+    const st = statusFor(p.value, p.ref_min, p.ref_max);
+    const col = st==='good' ? 'var(--good)' : (st==='warn' ? 'var(--warn)' : (st==='bad' ? 'var(--bad)' : 'var(--ink)'));
+    return `<div class="lg-item"><div class="n">${esc(label)}</div><div class="v" style="color:${col}">${nf(p.value,2)} <span style="font-size:11px">${esc(p.unit)}</span></div><div class="d">${esc(fmtDate(p.date))}${st==='good'?' · im Laborbereich':(st==='none'?'':' · außerhalb Laborbereich')}</div></div>`;
+  }).join('') + '</div>';
+  html += '<div class="lg-note">Berechnung: Formel und Gewichte nach Levine et al. 2018 / Liu et al. 2018 (PLOS Med.). Umrechnung in Jahre mit den publizierten Konstanten. Albumin: Serumwert, sonst Gesamteiweiß × Albumin-Anteil der Elektrophorese. Glukose, CRP (CRP/hsCRP, Minimum 0,01 mg/dl) und Albumin werden aus dem zeitlich nächsten Wert (höchstens '+MAXGAP+' Tage Abstand) ergänzt. Farben bei den Zusatzwerten beziehen sich nur auf die Referenzbereiche des Labors, nicht auf Optimalwerte.</div>';
+  el.innerHTML = html;
+  el.hidden = false;
+  const inp = document.getElementById('lg-dob');
+  if(inp) inp.onchange = () => { try{ localStorage.setItem('bw-dob', inp.value); }catch(e){} buildLongevity(); };
 }
 
 function buildCard(code, m){
@@ -586,6 +726,7 @@ function render(){
   }
 
   buildWichtig();
+  buildLongevity();
 }
 
 async function fetchAllRows(url, opts){
@@ -624,7 +765,7 @@ async function loadData(){
     markers.forEach(m => {
       markerById[m.id] = m;
       liveByMarker[m.code] = {
-        name: m.name, category: m.category, unit: m.typical_unit,
+        name: m.name, category: (CAT_REMAP[m.category]||m.category), unit: m.typical_unit,
         description: m.description, points: []
       };
     });
