@@ -188,9 +188,6 @@
   .ip-status.rejected{background:var(--bad-bg); color:var(--bad);}
 
   /* SUCHE */
-  #ekg details{background:var(--warn-bg); border:1px solid var(--warn); border-radius:12px; padding:10px 14px; margin:0 0 14px; font-size:13px;}
-  #ekg summary{cursor:pointer; font-weight:600;}
-  #ekg table{width:100%; border-collapse:collapse; margin-top:8px;} #ekg td,#ekg th{text-align:right; padding:3px 4px; border-bottom:1px solid var(--line);} #ekg td:first-child,#ekg th:first-child{text-align:left;}
   #searchbar{position:relative; margin:0 0 12px;}
   #searchbar input{width:100%; box-sizing:border-box; padding:11px 40px 11px 38px; font-size:16px;
     border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink);}
@@ -302,7 +299,6 @@
 
   <section id="wichtig" hidden></section>
   <section id="longevity" hidden></section>
-  <section id="ekg" hidden></section>
 
   <details id="inbox-section">
     <summary>📥 Neue Werte einreichen</summary>
@@ -341,7 +337,7 @@
 </main>
 
 <footer>
-  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-H. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
+  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-I. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
   <span id="footer-updated"></span> <button type="button" onclick="logout()">Abmelden</button>
 </footer>
 
@@ -1150,16 +1146,8 @@ async function enter(){
   setInterval(() => requestToken('refresh_token', { refresh_token: SESSION.refresh_token }).catch(logout), 45*60*1000);
   loadWichtig().then(loadImaging);
   loadDob();
-  loadEkg();
   loadData();
   loadInboxPending();
-}
-async function loadEkg(){
-  const el = document.getElementById('ekg');
-  try{
-    const rows = await fetchWithRetry(`${SUPABASE_URL}/rest/v1/app_content?select=html&key=eq.ekg`, { headers: headers() }, 2);
-    if(rows.length){ el.innerHTML = rows[0].html; el.hidden = false; }
-  }catch(e){ console.error(e); }
 }
 async function loadWichtig(){
   const el = document.getElementById('wichtig');
