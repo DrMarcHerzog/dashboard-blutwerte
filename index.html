@@ -107,6 +107,9 @@
   .lg-hero{display:flex; flex-wrap:wrap; gap:14px 28px; align-items:baseline; margin-bottom:10px;}
   .lg-big{font-family:'IBM Plex Mono',monospace; font-size:30px; font-weight:600; color:var(--accent);}
   .lg-sub{font-size:13px; color:var(--ink-soft);}
+  .lg-fold > summary{cursor:pointer; font-size:13px; color:var(--accent); font-weight:600; padding:4px 0; list-style:none;}
+  .lg-fold > summary::-webkit-details-marker{display:none;}
+  .lg-fold > summary::before{content:'▸ ';} .lg-fold[open] > summary::before{content:'▾ ';}
   .lg-table{width:100%; border-collapse:collapse; font-size:13px; margin:8px 0;}
   .lg-table th,.lg-table td{text-align:left; padding:5px 8px; border-bottom:1px solid var(--line);}
   .lg-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:8px; margin-top:12px;}
@@ -334,7 +337,7 @@
 </main>
 
 <footer>
-  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-E. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
+  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-F. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
   <span id="footer-updated"></span> <button type="button" onclick="logout()">Abmelden</button>
 </footer>
 
@@ -550,6 +553,7 @@ async function loadDob(){
     if(rows.length && /^\d{4}-\d{2}-\d{2}$/.test(rows[0].html.trim())){ DOB_DB = rows[0].html.trim(); if(Object.keys(BY_MARKER).length) buildLongevity(); }
   }catch(e){ console.error(e); }
 }
+let LG_OPEN = false;
 function buildLongevity(){
   const el = document.getElementById('longevity');
   if(!el) return;
@@ -600,9 +604,10 @@ function buildLongevity(){
     html += `<div class="lg-hero"><div><div class="lg-big">${nf(last.pa,1)} Jahre</div><div class="lg-sub">PhenoAge, Stand Blutbild vom ${esc(fmtDate(last.date))}</div></div>`
       + `<div><div class="lg-big" style="color:var(--ink)">${nf(last.age,1)} Jahre</div><div class="lg-sub">Lebensalter</div></div>`
       + `<div><div class="lg-big" style="color:${diff<=0?'var(--good)':'var(--warn)'}">${diff>0?'+':''}${nf(diff,1)}</div><div class="lg-sub">Differenz in Jahren</div></div></div>`;
-    html += '<table class="lg-table"><thead><tr><th>Blutbild vom</th><th>PhenoAge</th><th>Lebensalter</th><th>Differenz</th><th>max. Abstand Einzelwerte</th></tr></thead><tbody>'
+    html += `<details id="lg-details" class="lg-fold"${LG_OPEN?' open':''}><summary>Verlauf der letzten Blutbilder (Datum, PhenoAge, Differenz) anzeigen</summary>`
+      + '<table class="lg-table"><thead><tr><th>Blutbild vom</th><th>PhenoAge</th><th>Lebensalter</th><th>Differenz</th><th>max. Abstand Einzelwerte</th></tr></thead><tbody>'
       + results.slice(-10).reverse().map(r => `<tr><td>${esc(fmtDate(r.date))}</td><td>${nf(r.pa,1)}</td><td>${nf(r.age,1)}</td><td>${r.pa-r.age>0?'+':''}${nf(r.pa-r.age,1)}</td><td>${nf(r.gap,0)} Tage</td></tr>`).join('')
-      + '</tbody></table>';
+      + '</tbody></table></details>';
   }
   // Zusatzwerte (Referenzbereiche des Labors, keine eigenen Zielwerte)
   const extra = [['HBA1C','HbA1c'],['APOB','ApoB'],['LP_A','Lipoprotein(a)'],['HSCRP','hsCRP'],['TG','Triglyceride'],['HDL','HDL'],['LDL','LDL'],['VITD','Vitamin D'],['FERR','Ferritin'],['HOMOCYS','Homocystein'],['INSULIN','Insulin']];
@@ -616,6 +621,8 @@ function buildLongevity(){
   html += '<div class="lg-note">Berechnung: Formel und Gewichte nach Levine et al. 2018 / Liu et al. 2018 (PLOS Med.). Umrechnung in Jahre mit den publizierten Konstanten. Albumin: Serumwert, sonst Gesamteiweiß × Albumin-Anteil der Elektrophorese. Glukose, CRP (CRP/hsCRP, Minimum 0,01 mg/dl) und Albumin werden aus dem zeitlich nächsten Wert (höchstens '+MAXGAP+' Tage Abstand) ergänzt. Farben bei den Zusatzwerten beziehen sich nur auf die Referenzbereiche des Labors, nicht auf Optimalwerte.</div>';
   el.innerHTML = html;
   el.hidden = false;
+  const det = document.getElementById('lg-details');
+  if(det) det.addEventListener('toggle', () => { LG_OPEN = det.open; });
   const inp = document.getElementById('lg-dob');
   if(inp) inp.onchange = () => { try{ localStorage.setItem('bw-dob', inp.value); }catch(e){} buildLongevity(); };
 }
