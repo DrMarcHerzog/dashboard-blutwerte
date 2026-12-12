@@ -341,7 +341,7 @@
 </main>
 
 <footer>
-  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-G. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
+  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-H. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
   <span id="footer-updated"></span> <button type="button" onclick="logout()">Abmelden</button>
 </footer>
 
@@ -623,7 +623,18 @@ function buildLongevity(){
     const col = st==='good' ? 'var(--good)' : (st==='warn' ? 'var(--warn)' : (st==='bad' ? 'var(--bad)' : 'var(--ink)'));
     return `<div class="lg-item"><div class="n">${esc(label)}</div><div class="v" style="color:${col}">${nf(p.value,2)} <span style="font-size:11px">${esc(p.unit)}</span></div><div class="d">${esc(fmtDate(p.date))}${st==='good'?' · im Laborbereich':(st==='none'?'':' · außerhalb Laborbereich')}</div></div>`;
   }).join('') + '</div>';
-  html += '<div class="lg-note">Berechnung: Formel und Gewichte nach Levine et al. 2018 / Liu et al. 2018 (PLOS Med.). Umrechnung in Jahre mit den publizierten Konstanten. Albumin: Serumwert, sonst Gesamteiweiß × Albumin-Anteil der Elektrophorese. Glukose, CRP (CRP/hsCRP, Minimum 0,01 mg/dl) und Albumin werden aus dem zeitlich nächsten Wert (höchstens '+MAXGAP+' Tage Abstand) ergänzt. Farben bei den Zusatzwerten beziehen sich nur auf die Referenzbereiche des Labors, nicht auf Optimalwerte.</div>';
+  // Koerperwerte aus Apple Health: nur Anzeige, fliessen NICHT in den PhenoAge ein
+  const vit = [['WEIGHT','Gewicht',1],['BMI','BMI',1],['BODYFAT','Körperfett',1],['HR_REST','Ruhepuls',0],['HRV','HRV',0],['VO2MAX','VO₂max',1]];
+  const vitTiles = vit.map(([code,label,dec]) => {
+    const p = lastPt('AH_'+code); if(!p) return '';
+    return `<div class="lg-item"><div class="n">${esc(label)}</div><div class="v">${nf(p.value,dec)} <span style="font-size:11px">${esc(p.unit||'')}</span></div><div class="d">${esc(fmtDate(p.date))}</div></div>`;
+  });
+  const bs = lastPt('AH_BP_SYS'), bd = lastPt('AH_BP_DIA');
+  if(bs && bd) vitTiles.push(`<div class="lg-item"><div class="n">Blutdruck</div><div class="v">${nf(bs.value,0)}/${nf(bd.value,0)} <span style="font-size:11px">mmHg</span></div><div class="d">${esc(fmtDate(bs.date))}</div></div>`);
+  if(vitTiles.some(Boolean)){
+    html += '<div class="lg-sub" style="margin-top:16px;"><b>Körperwerte aus Apple Health</b> (nur zur Information, nicht Teil des PhenoAge)</div><div class="lg-grid">' + vitTiles.join('') + '</div>';
+  }
+  html += '<div class="lg-note">Berechnung: Formel und Gewichte nach Levine et al. 2018 / Liu et al. 2018 (PLOS Med.). Umrechnung in Jahre mit den publizierten Konstanten. Albumin: Serumwert, sonst Gesamteiweiß × Albumin-Anteil der Elektrophorese. Glukose, CRP (CRP/hsCRP, Minimum 0,01 mg/dl) und Albumin werden aus dem zeitlich nächsten Wert (höchstens '+MAXGAP+' Tage Abstand) ergänzt. Farben bei den Zusatzwerten beziehen sich nur auf die Referenzbereiche des Labors, nicht auf Optimalwerte. Die Körperwerte aus Apple Health gehen nicht in die Formel ein.</div>';
   el.innerHTML = html;
   el.hidden = false;
   const det = document.getElementById('lg-details');
