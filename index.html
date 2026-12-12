@@ -350,7 +350,7 @@
 </main>
 
 <footer>
-  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-M. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
+  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-N. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
   <span id="footer-updated"></span> <button type="button" onclick="logout()">Abmelden</button>
 </footer>
 
@@ -526,7 +526,8 @@ function buildWichtig(){
   });
   const cardHtml = r => {
     const lbl = {ok:'Schwelle nicht erreicht', crit:'Schwelle erreicht', na:'keine Daten'}[r.state];
-    return `<div class="wichtig-card">
+    const jc = JUMP_CODE[r.label];
+    return `<div class="wichtig-card"${jc?` data-code="${jc}" style="cursor:pointer"`:''}>
       <div class="label"><b>${esc(r.letter)}</b> · ${esc(r.label)}</div>
       <div class="value">${r.value}</div>
       <div class="threshold">${r.date ? 'Wert vom '+esc(r.date) : ''}</div>
@@ -534,10 +535,25 @@ function buildWichtig(){
       ${r.extra ? `<div class="threshold">${r.extra}</div>` : ''}
       ${r.bar!==undefined ? `<div class="wichtig-bar"><div class="wichtig-bar-fill${r.state==='crit'?' crit':''}" style="width:${r.bar}%"></div></div>` : ''}
       <div class="crab-state crab-${esc(r.state)}">${lbl}</div>
+      ${jc?'<div class="threshold" style="color:#FFFFFF; font-weight:700; margin-top:6px;">▸ Antippen: Verlauf</div>':''}
     </div>`;
   };
   el.innerHTML = rows.filter(r=>r.letter!=='Li').map(cardHtml).join('');
   if(elS) elS.innerHTML = rows.filter(r=>r.letter==='Li').map(cardHtml).join('');
+  document.querySelectorAll('#wichtig [data-code]').forEach(c => { c.setAttribute('role','button'); c.setAttribute('tabindex','0'); c.onclick = () => jumpToMarker(c.dataset.code); c.onkeydown = ev => { if(ev.key==='Enter' || ev.key===' '){ ev.preventDefault(); jumpToMarker(c.dataset.code); } }; });
+}
+const JUMP_CODE = {'Calcium':'CA','Kreatinin':'CREA','eGFR':'EGFR','Hämoglobin':'HB','Freie-Leichtketten-Ratio (κ/λ)':'KL_RATIO'};
+function jumpToMarker(code){
+  const inp = document.getElementById('search-input');
+  if(inp && inp.value){ inp.value = ''; runSearch(); }
+  const first = document.querySelector('#tabs button');
+  if(first) first.click();
+  const card = document.querySelector('#cat-alle .marker-card[data-code="'+code+'"]');
+  if(!card) return;
+  card.classList.add('expanded');
+  card.scrollIntoView({behavior:'smooth', block:'center'});
+  card.style.outline = '3px solid var(--accent)';
+  setTimeout(() => { card.style.outline = ''; }, 2500);
 }
 
 
@@ -657,6 +673,7 @@ function buildCard(code, m){
   const st = statusFor(last.value, last.ref_min, last.ref_max);
   const card = document.createElement('div');
   card.className = 'marker-card';
+  card.dataset.code = code;
   card.onclick = (e) => {
     if(card.classList.contains('expanded') && e.target.closest('.history')) return;
     card.classList.toggle('expanded');
