@@ -275,6 +275,15 @@
     #status-pill.loading .dot{animation:none;}
   }
   .motto{margin:4px 0 14px; font-size:22px; font-weight:700; text-align:center; letter-spacing:.2px;}
+  #img-dlg{border:1px solid var(--line); border-radius:14px; padding:0; width:min(720px,94vw); max-height:88vh; background:#fff; color:var(--ink);}
+  #img-dlg::backdrop{background:rgba(0,0,0,.45);}
+  #img-dlg .hd{position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#fff; border-bottom:1px solid var(--line);}
+  #img-dlg .hd button{font-size:15px; padding:6px 12px;}
+  #img-dlg .bd{padding:12px 16px 18px; overflow:auto; max-height:calc(88vh - 56px); font-size:14px; line-height:1.45;}
+  #img-dlg .st{border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:0 0 12px;}
+  #img-dlg .st h3{margin:0 0 4px; font-size:15px;}
+  #img-dlg .meta{color:var(--ink-soft); font-size:12.5px; margin:2px 0;}
+  #img-dlg details{margin-top:6px;} #img-dlg summary{cursor:pointer; font-weight:600;}
 </style>
 </head>
 <body>
@@ -287,6 +296,7 @@
   <div id="status-pill" class="loading"><span class="dot"></span><span id="status-text">Lade Daten…</span></div>
 </header>
 
+<dialog id="img-dlg"><div class="hd"><strong>Bildgebung – Berichte</strong><button type="button" id="img-close">Schließen</button></div><div class="bd" id="img-body"></div></dialog>
 <form id="login" hidden style="max-width:340px;margin:40px auto;padding:20px;background:#fff;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:10px;">
   <strong>Anmeldung</strong>
   <input id="login-email" type="email" autocomplete="username" placeholder="E-Mail" required style="padding:10px;font-size:16px;">
@@ -339,7 +349,7 @@
 </main>
 
 <footer>
-  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-J. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
+  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-K. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
   <span id="footer-updated"></span> <button type="button" onclick="logout()">Abmelden</button>
 </footer>
 
@@ -1113,6 +1123,35 @@ async function loadInboxPending(){
     listEl.innerHTML = '<span style="color:var(--ink-soft); font-size:12.5px;">Konnte Liste nicht laden (keine Live-Verbindung).</span>';
   }
 }
+
+// ===== Bildgebung: Berichte lesen =====
+async function openImaging(){
+  const dlg = document.getElementById('img-dlg'), body = document.getElementById('img-body');
+  body.textContent = 'Lade …';
+  if(!dlg.open) dlg.showModal();
+  try{
+    const rows = await fetchWithRetry(`${SUPABASE_URL}/rest/v1/imaging_studies?select=study_date,modality,institution,indication,referring_physician,reporting_physicians,comparison_study_date,findings_summary,full_text,result_short,image_viewer_url&order=study_date.desc`, { headers: headers() }, 2);
+    if(!rows.length){ body.textContent = 'Keine Bildgebung erfasst.'; return; }
+    body.innerHTML = rows.map(r => {
+      const link = (r.image_viewer_url && /^https:\/\//.test(r.image_viewer_url)) ? `<div class="meta"><a href="${esc(r.image_viewer_url)}" target="_blank" rel="noopener noreferrer">Bilder im Viewer öffnen</a></div>` : '';
+      return `<div class="st"><h3>${esc(fmtDate(r.study_date))} — ${esc((r.modality||'').split('(')[0].trim())}</h3>
+        ${r.result_short ? `<div><b>Ergebnis:</b> ${esc(r.result_short)}</div>` : ''}
+        ${r.indication ? `<div class="meta">Indikation: ${esc(r.indication)}</div>` : ''}
+        <div class="meta">${esc(r.institution||'')}${r.reporting_physicians ? ' · befundet von '+esc(r.reporting_physicians) : ''}</div>
+        ${r.comparison_study_date ? `<div class="meta">Vergleich mit: ${esc(fmtDate(r.comparison_study_date))}</div>` : ''}
+        ${r.findings_summary ? `<details open><summary>Beurteilung</summary><div>${esc(r.findings_summary)}</div></details>` : ''}
+        ${r.full_text ? `<details><summary>Befund im Detail</summary><div>${esc(r.full_text)}</div></details>` : ''}
+        ${link}</div>`;
+    }).join('');
+  }catch(e){ console.error(e); body.textContent = 'Berichte konnten nicht geladen werden (keine Live-Verbindung).'; }
+}
+document.addEventListener('click', e => {
+  if(e.target.closest('#img-close')){ document.getElementById('img-dlg').close(); return; }
+  const dlg = document.getElementById('img-dlg');
+  if(e.target === dlg){ dlg.close(); return; }
+  if(e.target.closest('a')) return;
+  if(e.target.closest('#wichtig [data-imaging]')) openImaging();
+});
 
 async function loadImaging(){
   const modEl = document.getElementById('w-imaging-modality');
