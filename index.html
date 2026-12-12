@@ -184,6 +184,17 @@
   .ip-status.reviewed{background:var(--good-bg); color:var(--good);}
   .ip-status.rejected{background:var(--bad-bg); color:var(--bad);}
 
+  /* SUCHE */
+  #searchbar{position:relative; margin:0 0 12px;}
+  #searchbar input{width:100%; box-sizing:border-box; padding:11px 40px 11px 38px; font-size:16px;
+    border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink);}
+  #searchbar input:focus{outline:none; border-color:var(--accent);}
+  #searchbar .s-ico{position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:15px; opacity:.6; pointer-events:none;}
+  #searchbar button{position:absolute; right:6px; top:50%; transform:translateY(-50%); border:0; background:none;
+    font-size:18px; color:var(--ink-soft); cursor:pointer; padding:6px 10px; display:none;}
+  #search-results[hidden]{display:none;}
+  #search-info{font-size:13px; color:var(--ink-soft); margin:0 0 12px;}
+
   /* TABS */
   nav#tabs{
     display:flex; gap:6px; overflow-x:auto; padding:4px 0 14px;
@@ -311,13 +322,19 @@
     </div>
   </details>
 
+  <div id="searchbar">
+    <span class="s-ico">🔍</span>
+    <input id="search-input" type="search" placeholder="Wert suchen, z. B. PSA, Kreatinin, Ferritin …" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Wert suchen">
+    <button id="search-clear" type="button" aria-label="Suche löschen">✕</button>
+  </div>
+  <div id="search-results" hidden></div>
   <nav id="tabs"></nav>
   <div id="categories"></div>
 
 </main>
 
 <footer>
-  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-D. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
+  Live-Daten aus Supabase, nur nach Anmeldung. Version 12.12.2026-E. Referenzbereiche laut jeweiligem Laborbefund (Limbach-Gruppe / MVZ Medizinische Labore Rosenheim u. a.). Kein Ersatz für ärztliche Beratung.
   <span id="footer-updated"></span> <button type="button" onclick="logout()">Abmelden</button>
 </footer>
 
@@ -659,6 +676,60 @@ function buildCard(code, m){
   `;
   return card;
 }
+
+function normS(t){
+  return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss');
+}
+function runSearch(){
+  const inp = document.getElementById('search-input');
+  const clr = document.getElementById('search-clear');
+  const box = document.getElementById('search-results');
+  const q = normS(inp.value).trim();
+  clr.style.display = inp.value ? 'block' : 'none';
+  const tabs = document.getElementById('tabs'), cats = document.getElementById('categories');
+  if(!q){
+    box.hidden = true; box.innerHTML = '';
+    tabs.style.display = ''; cats.style.display = '';
+    return;
+  }
+  const words = q.split(/\s+/);
+  const hits = Object.entries(BY_MARKER).filter(([code,m]) => m.points.length).map(([code,m]) => {
+    const nm = normS(m.name), cd = normS(code), ct = normS(m.category), ds = normS(m.description);
+    let score = 0;
+    for(const w of words){
+      let s = 0;
+      if(cd === w || nm === w) s = 100;
+      else if(nm.startsWith(w) || cd.startsWith(w)) s = 60;
+      else if(nm.includes(w) || cd.includes(w)) s = 40;
+      else if(ct.includes(w)) s = 15;
+      else if(ds.includes(w)) s = 5;
+      if(!s) return null;
+      score += s;
+    }
+    return [score, code, m];
+  }).filter(Boolean).sort((a,b) => b[0]-a[0] || a[2].name.localeCompare(b[2].name,'de'));
+  tabs.style.display = 'none'; cats.style.display = 'none';
+  box.hidden = false;
+  box.innerHTML = '';
+  const info = document.createElement('div');
+  info.id = 'search-info';
+  info.textContent = hits.length ? `${hits.length} Treffer für „${inp.value.trim()}“` : `Kein Wert gefunden für „${inp.value.trim()}“. Es gibt dazu keine Messung in der Datenbank.`;
+  box.appendChild(info);
+  if(hits.length){
+    const grid = document.createElement('div');
+    grid.className = 'card-grid';
+    hits.forEach(([s,code,m]) => grid.appendChild(buildCard(code, m)));
+    box.appendChild(grid);
+  }
+}
+(function(){
+  const inp = document.getElementById('search-input');
+  const clr = document.getElementById('search-clear');
+  if(!inp) return;
+  inp.addEventListener('input', runSearch);
+  clr.addEventListener('click', () => { inp.value=''; runSearch(); inp.focus(); });
+  inp.addEventListener('keydown', e => { if(e.key==='Escape'){ inp.value=''; runSearch(); } });
+})();
 
 function render(){
   const tabsEl = document.getElementById('tabs');
